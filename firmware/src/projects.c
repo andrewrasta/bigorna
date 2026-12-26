@@ -261,7 +261,11 @@ static int prj_flash_read(uint32_t off, void *p, uint32_t n);    /* (main.c: the
 static int prj_flash_erase(uint32_t off);
 static int prj_flash_prog(uint32_t off, const void *p, uint32_t n);
 
+#if BOARD_SMK37
+static uint8_t prj_buf[PRJ_SECT] __attribute__((section(".noinit"), aligned(4)));
+#else
 static uint8_t prj_buf[PRJ_SECT] __attribute__((aligned(4)));
+#endif
 static uint8_t prj_has[PRJ_SLOTS];      /* a project in the slot */
 static int8_t prj_cur = -1;             /* the slot of the project playing, -1 none (never saved) */
 static uint8_t prj_dirty;               /* changes since it was loaded or saved */
@@ -271,7 +275,16 @@ static uint8_t pat_cur;                 /* the pattern playing */
 static uint16_t pat_tempo;              /* .. its tempo as it plays (0: GLOBAL) */
 static uint8_t pat_dirty;               /* .. changed since it was loaded or saved */
 
+#if BOARD_SMK37
+/* SMK-37: 7 sessions in Window A (0x9D000..0xB8FFF) + 9 sessions in Window B (0xC2000..0xE5FFF) = all 16 sessions */
+static uint32_t prj_sector(uint32_t k, uint32_t s)
+{
+    return k < 7u ? 0x0009D000u + (k * PRJ_SECTS + s) * PRJ_SECT
+                  : 0x000C2000u + ((k - 7u) * PRJ_SECTS + s) * PRJ_SECT;
+}
+#else
 static uint32_t prj_sector(uint32_t k, uint32_t s) { return PRJ_LO + (k * PRJ_SECTS + s) * PRJ_SECT; }
+#endif
 static uint16_t prj_crc(const uint8_t *p, uint32_t n)   /* CRC16, poly 0x1021 */
 {
     uint32_t c = 0xFFFFu, i, k;
@@ -722,8 +735,13 @@ static uint32_t ps_bytes(void) { return ps_set ? 6u + 3u * ps_n : 0u; }
  * free sectors first, then the session that points at them: a save cut off leaves the session before it whole. */
 #define LOP_MAGIC 0x334C4742u   /* "BGL3" */
 #define LST_MAGIC 0x31534742u   /* "BGS1": the last session */
+#if BOARD_SMK37
+#define LOP_N 14u
+#define LST_SECT 0x000B9000u
+#else
 #define LOP_N 31u
 #define LST_SECT 0x000FC000u
+#endif
 typedef struct { uint32_t gen; uint8_t slot, idx, nsec, pad; uint32_t bytes; } lop_meta_t;
 #define LOP_BODY (PRJ_SECT - (uint32_t)sizeof(prj_head_t))
 #define LOP_DATA (LOP_BODY - (uint32_t)sizeof(lop_meta_t))
@@ -731,10 +749,13 @@ typedef struct { uint32_t gen; uint8_t slot, idx, nsec, pad; uint32_t bytes; } l
 static uint32_t prj_lgen[PRJ_SLOTS];    /* each slot's session: its loops' generation (0: none) */
 static uint32_t lop_gmax;               /* the highest generation in the store */
 static int8_t lst_slot = -1;            /* the last session, as noted */
-static uint32_t lop_sector(uint32_t i)  /* 0xD7000 .. 0xDF000, 0xE5000 .. 0xFA000 (not 0xE0000 .. 0xE4FFF: the
-                                         * update's staging) */
+static uint32_t lop_sector(uint32_t i)
 {
+#if BOARD_SMK37
+    return 0x000E6000u + i * PRJ_SECT;          /* SMK-37: 0xE6000..0xF3FFF (14 sectors, below protected USR 0xF4000) */
+#else
     return i < 9u ? 0x000D7000u + i * PRJ_SECT : 0x000E5000u + (i - 9u) * PRJ_SECT;
+#endif
 }
 static lop_meta_t *lop_meta(void) { return (lop_meta_t *)(void *)(prj_buf + sizeof(prj_head_t)); }
 static uint8_t *lop_data(void) { return prj_buf + sizeof(prj_head_t) + sizeof(lop_meta_t); }

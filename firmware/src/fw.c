@@ -34,11 +34,19 @@
 #include "fm1_core1_bar.h"
 #include "fm1_multicore.h"
 #include "fm1_guard.h"
+#if BOARD_SMK37
+#include "smk_input.h"
+#include "fm1_timer.h"
+#include "fm1_audio.h"
+#include "fm1_lcd_hw.h"
+#include "smk_uart_tx.h"
+#else
 #include "fm1_input.h"
 #include "fm1_timer.h"
 #include "fm1_audio.h"
 #include "fm1_adc.h"
 #include "fm1_lcd_hw.h"
+#endif
 #define RAMTAB __attribute__((section(".data")))   /* (a table read every sample: in RAM, gen_tables.py) */
 #include "fw_tables.h"
 
@@ -61,6 +69,9 @@ bootguard_t bootguard __attribute__((section(".noinit")));
 #include "wav.c"
 #include "fx.c"
 #include "mangle.c"
+#if BOARD_SMK37
+#include "smk_midi_out.h"
+#endif
 #include "usb.c"
 #include "midi.c"
 #include "midi_uart.c"

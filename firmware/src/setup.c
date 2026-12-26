@@ -21,8 +21,12 @@
  *   START  NEW (a new session, its sounds, scale and root drawn at random, as Tonitor starts) / LAST (the last session
  *          loaded or saved); a value at the top level, set as a row is (build 77) */
 
+#if BOARD_SMK37
+#define SET_SECT 0x000BA000u                     /* SMK-37: below OTA staging (0xBB000) and BTIF (0xC0000) */
+#else
 #define SET_SECT 0x000FD000u                     /* (its record: the MIDI settings, then MIDI LEARN's bindings -- from
                                                   * build 48; builds 46 and 47 wrote the settings alone) */
+#endif
 #define SET_LEN48 (sizeof(midi_cfg_t) + sizeof mlearn)
 #define SET_LEN77 (SET_LEN48 + 1u)               /* (then START: build 77; before, a record ends at SET_LEN48) */
 #define SET_LEN98 (SET_LEN77 + 1u)               /* (then AUDIO's USB: build 98) */

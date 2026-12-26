@@ -129,8 +129,17 @@
 
 enum { B_FX, B_SEL, B_ENV, B_LFO, B_EDIT, B_GLO, B_HOME, B_SAVE, B_ARP, B_SEQ, B_PLAY, B_REC, B_OCTDN, B_OCTUP, NB };
 enum { EN_SELECT, EN_ALGO, EN_PRESET, EN_K1, EN_K2, EN_K3, EN_K4, NE };
+#if BOARD_SMK37
+/* SMK-37 mapping (matches standard SMK-37 Hub panel map):
+ * FX=T1, SCALE=T2, CHORD=T3, NOTE REPEAT=T4, PARA=T5, GLOBE=T6, PATCH=HOME, BT=SAVE,
+ * ARP=ARP, SEQ=SEQ, SEQ PLAY=PLAY, SEQ REC=REC, OCTAVE-/+=OCT-/+.
+ * K1=MASTER (virtual pot in smk_input.h), K2=SELECT, K3=ALGO, K4=PRESET, K5..K8=K1..K4. */
+static const uint8_t PANEL_BTN[NB] = {14, 8, 9, 7, 13, 10, 12, 11, 6, 15, 16, 17, 4, 5};
+static const uint8_t PANEL_ENC[NE] = {1, 2, 3, 4, 5, 6, 7};
+#else
 static const uint8_t PANEL_BTN[NB] = {2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 0, 1};
 static const uint8_t PANEL_ENC[NE] = {0, 1, 6, 2, 3, 4, 5};
+#endif
 static const uint8_t TRACK_BTN[NTRACK] = {B_FX, B_SEL, B_ENV, B_LFO, B_EDIT, B_GLO};
 static const uint8_t KNOB[4] = {EN_K1, EN_K2, EN_K3, EN_K4};
 #define NKEY 27u
@@ -3464,6 +3473,9 @@ static void ui_input(void)
 /* ------------------------------------------------------------- LEDs --- */
 static void led_dim_key(uint32_t id, int on)
 {
+#if BOARD_SMK37
+    (void)id; (void)on;
+#else
     uint32_t p, r;
     for (p = 0; p < FM1_NCOL; p++)
         for (r = 1; r < 5u; r++)
@@ -3473,6 +3485,7 @@ static void led_dim_key(uint32_t id, int on)
                 else
                     fm1_led_dim[p] &= (uint8_t)~(1u << r);
             }
+#endif
 }
 static void ui_leds(void)
 {

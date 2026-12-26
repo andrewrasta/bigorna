@@ -117,10 +117,12 @@ def ldr_wrap(image):
     return ldr_head(crc16(body), 0x20, len(body), 0x41, LOADER_NAME) + body
 
 
-def build_loader():
+def build_loader(board="fm1"):
     LDR.mkdir(parents=True, exist_ok=True)
     src = FW / "loader"
     flags = [*LDR_CFLAGS, "-Ifirmware/hal", "-Ifirmware/src"]
+    if board == "smk37":
+        flags.append("-DBOARD_SMK37=1")
     tc_all(("cc", "-c", src / "crt0_ldr.S", "-o", LDR / "crt0_ldr.o"),
            ("cc", *flags, "-c", src / "loader.c", "-o", LDR / "loader.o"))
     elf = LDR / "loader.elf"
@@ -143,15 +145,18 @@ def build_loader():
 
 # ---- app
 
-def build_app():
+def build_app(board="fm1"):
     flags = [*CFLAGS, "-Ifirmware/hal", "-Ifirmware/src", "-Ibuild/gen",
              f'-DFW_ID="{PRODUCT}"', f'-DFW_VERSION="{VERSION}"']
+    if board == "smk37":
+        flags.append("-DBOARD_SMK37=1")
     tc_all(("cc", "-c", FW / "crt0.S", "-o", OUT / "crt0.o"),
            ("cc", "-c", FW / "hal" / "fm1_vec.S", "-o", OUT / "fm1_vec.o"),
            ("cc", "-c", FW / "hal" / "fm1_isr.S", "-o", OUT / "fm1_isr.o"),
            ("cc", *flags, "-c", FW / "src" / "fw.c", "-o", OUT / "bigorna.o"))
     elf = OUT / "bigorna.elf"
-    tc("pi32v2/bin/ld", "-T", FW / "app.ld", OUT / "crt0.o", OUT / "fm1_vec.o", OUT / "fm1_isr.o",
+    ld_script = FW / ("app_smk37.ld" if board == "smk37" else "app.ld")
+    tc("pi32v2/bin/ld", "-T", ld_script, OUT / "crt0.o", OUT / "fm1_vec.o", OUT / "fm1_isr.o",
        OUT / "bigorna.o", "-o", elf)
     for sect in ("text.bin", "data.bin", "ramtext.bin", "fasttext.bin"):
         (OUT / sect).unlink(missing_ok=True)
@@ -253,26 +258,36 @@ def mmio_check():
 
 
 def main():
-    global PRODUCT, VERSION
+    global PRODUCT, VERSION, APP_SLOT
     ap = argparse.ArgumentParser()
     ap.add_argument("--build", type=int, metavar="N", help="build number (default: BUILD in this file)")
+    ap.add_argument("--board", choices=("fm1", "smk37"), default="fm1", help="target hardware board")
+    ap.add_argument("--model", choices=("pro", "elite", "mke"), default="pro", help="SMK-37 model variant")
     ap.add_argument("--telemetry", action="store_true", help="a diagnostic build: the audio's time over USB-MIDI (tools/telelog.py)")
     ap.add_argument("--sdk", type=Path, help="JieLi AC79 SDK checkout (default: $AC79_SDK)")
     a = ap.parse_args()
     n = a.build if a.build is not None else BUILD
     if not 1 <= n <= 999:
         raise SystemExit(f"--build {n}: 1 .. 999")
-    PRODUCT, VERSION = f"FM-1_8{n:03d}", f"BUILD {n}"
+    fm1pkg_make.set_board(a.board)
+    APP_SLOT = fm1pkg_make.APP_SLOT
+    if a.board == "smk37":
+        pfx = {"pro": "SMK-37 Pro", "elite": "SMK-37 Elite", "mke": "MKE-P37"}[a.model]
+        suf = {"pro": "", "elite": "-elite", "mke": "-mke"}[a.model]
+        PRODUCT, VERSION = f"{pfx}_8{n:03d}", f"BUILD {n}"
+        name = f"bigorna-smk37{suf}-{n}.fwsc"
+    else:
+        PRODUCT, VERSION = f"FM-1_8{n:03d}", f"BUILD {n}"
+        name = "bigorna.fwsc"
     if a.telemetry:
         CFLAGS.append("-DTELEMETRY=1")
         VERSION += " T"
-    name = "bigorna.fwsc"
     fm1pkg_make.SDK = a.sdk or os.environ.get("AC79_SDK", str(Path.home() / "fw-AC79_AIoT_SDK"))
     fm1pkg_make.sdk_file("uboot.boot")          # fail early without the SDK
     OUT.mkdir(parents=True, exist_ok=True)
     generate()
-    ota = build_loader()
-    img, syms, dis, rt = build_app()
+    ota = build_loader(a.board)
+    img, syms, dis, rt = build_app(a.board)
     errors, notes = check(img, syms, dis, rt)
     hal_err = mmio_check()
     errors += hal_err

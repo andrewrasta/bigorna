@@ -251,8 +251,12 @@ void fm1_timer5_irq(void)
     }
     if (sub % 5u == 0u)
         owed |= 1u;
+#if BOARD_SMK37
+    uart_midi_poll();                            /* SMK-37 TRS MIDI OUT TX pump at 10 kHz (PC7 UART1 TX) */
+#else
     if (sub % 5u == 2u)
         uart_midi_poll();                        /* (the TRS jack: build 47) */
+#endif
     if (++sub == 10u)
         sub = 0;
 #if FELUCCA_UAC
@@ -327,7 +331,11 @@ static int fl_erase4k_quiet(uint32_t off, uint32_t *took)
     return rc;
 }
 
+#if BOARD_SMK37
+#define OTA_IDENTITY (recovery_active ? "SMK-37 Pro_000" : FW_ID)
+#else
 #define OTA_IDENTITY (recovery_active ? "FM-1_000" : FW_ID)
+#endif
 #include "ota.c"
 static int bk_wire(const uint8_t *p, uint32_t n) { return ota_wire_send(p, n); }   /* (backup.c's way out) */
 static void recovery_poll(void);
@@ -390,11 +398,18 @@ static void ota_commit(const uint8_t *parm)
 #include "recovery.c"
 
 /* the projects' flash (projects.c): their area only */
+#if BOARD_SMK37
+#define PRJ_AREA_LO 0x0009D000u
+#define PRJ_AREA_HI 0x000BB000u                  /* SMK-37 Window A: sessions 0..6, LST (0xB9000), SET (0xBA000) */
+#define PRJ_AREA2_LO 0x000C2000u                 /* SMK-37 Window B: sessions 7..15, 14 loop sectors (0xE6000..0xF3FFF) */
+#define PRJ_AREA2_HI 0x000F4000u                 /* below protected USR (0xF4000..0xFDFFF) */
+#else
 #define PRJ_AREA_LO 0x00097000u
 #define PRJ_AREA_HI 0x000E0000u                  /* (the sessions; then the loop store's first 9 sectors) */
 #define PRJ_AREA2_LO 0x000E5000u                 /* (past the update's staging: the loop store's other 22, and the
                                                   * last session's note at 0xFC000) */
 #define PRJ_AREA2_HI 0x000FE000u                 /* (.. and GLOBAL SETUP's at 0xFD000: setup.c) */
+#endif
 #define PRJ_IN(off, n) (FL_IN(off, n, PRJ_AREA_LO, PRJ_AREA_HI) || FL_IN(off, n, PRJ_AREA2_LO, PRJ_AREA2_HI))
 static int prj_flash_read(uint32_t off, void *p, uint32_t n) { return st_read(off, p, n); }
 static int prj_flash_erase(uint32_t off)

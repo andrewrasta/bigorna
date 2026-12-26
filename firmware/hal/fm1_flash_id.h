@@ -7,6 +7,12 @@
  * Any other ID: Bigorna does not write to flash (sessions stay in RAM, the loader keeps the old firmware).
  * As Tonitor build 72 and Norilsk build 49. */
 #pragma once
+#include "fm1_cc.h"
 #define FL_JEDEC_P25Q80   0x856014u
 #define FL_JEDEC_UC25HQ80 0xB36014u
+#define FL_JEDEC_SMK37    0xEB6014u
+#if BOARD_SMK37
+#define FL_JEDEC_OK(id)   ((id) == FL_JEDEC_SMK37 || (id) == FL_JEDEC_P25Q80 || (id) == FL_JEDEC_UC25HQ80)
+#else
 #define FL_JEDEC_OK(id)   ((id) == FL_JEDEC_P25Q80 || (id) == FL_JEDEC_UC25HQ80)
+#endif

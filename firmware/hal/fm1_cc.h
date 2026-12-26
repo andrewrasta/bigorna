@@ -7,6 +7,10 @@
  * a called helper (build.py checks .ram_text for calls). */
 #pragma once
 
+#ifndef BOARD_SMK37
+#define BOARD_SMK37 0
+#endif
+
 #define FM1_INLINE static inline __attribute__((always_inline))
 
 /* a value kept in a register, the compiler unable to fold it away (benchmarks) */

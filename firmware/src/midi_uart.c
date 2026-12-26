@@ -13,6 +13,14 @@
  * holds UM_EMPTY, and the reader takes bytes until it meets one -- the count once missed a byte on an FM-1 and the
  * reader stayed a byte behind until reboot. The count still tells an overrun (more than the ring since the last
  * poll). */
+#if BOARD_SMK37
+#define MIDI_TRS (1u << 16)
+static struct {
+    volatile uint32_t bytes, drops;
+} um;
+static void uart_midi_init(void) { smk_uart1_tx_init(); }
+static void uart_midi_poll(void) { smo_tick(); }
+#else
 #include "../hal/fm1_uart.h"   /* registers; relative, so the host tests find it too */
 
 #define UM_RING 128u
@@ -101,3 +109,4 @@ static void uart_midi_take(uint32_t n)
     }
 }
 static void uart_midi_poll(void) { uart_midi_take(fm1_uart1_rx_take()); }   /* (TIMER5, 2 kHz) */
+#endif
